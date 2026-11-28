@@ -10,10 +10,6 @@ packed tiles and characters (36 KB) and two frame buffers live in internal RAM.
 Not using PSRAM also avoids the PSRAM cache workaround that early ESP32s need,
 which made the renderer about 25% slower.
 
-This project was split out of the Zaxxon disassembly / port kit repository
-(`~/proyectos/zaxxon_disassemble`), where the disassembly, graphics tools,
-the CoCo 3 port and an NTSC composite ESP32 build stay.
-
 ## Layout
 
 | path | contents |
@@ -156,3 +152,16 @@ See `port/README.md` for the script and RAM-watch options.
   followed by a map of the free memory.
 * Picture cut off: the monitor doesn't like the mode.  `VGA_400x300_60Hz` is the
   standard 800×600 timing.  Other FabGL modes are listed in `fabglconf.h`.
+
+## Credits
+
+* **Zaxxon** © 1982 Sega.  The ROMs and samples are not part of this project.
+* **[MAME](https://www.mamedev.org/)**: the Zaxxon driver documents the board,
+  the sound start/stop rules here follow its `zaxxon_a.cpp`, and the sound
+  samples come from its Zaxxon sample set.
+* **[reyco2000](https://github.com/reyco2000)**: disassembly and annotation of
+  the Zaxxon ROMs, which the board model and docs are based on.
+* **[FabGL](https://github.com/fdivitto/FabGL)** by Fabrizio Di Vittorio: VGA
+  output and the PS/2 keyboard driver.
+* **[Claude Code](https://claude.com/claude-code)**: vibe coded using Claude
+  Opus 5.5.
