@@ -35,19 +35,57 @@ which made the renderer about 25% slower.
 ### ROMs and samples
 
 The ROMs and sound samples are © Sega and are **not** distributed.  Put them
-in `roms/`:
+in `roms/`, directly in the folder (not in a subfolder or a zip).
 
-* MAME set `zaxxon` ("set 1, rev D"), 17 files:
-  `zaxxon_rom3d.u27 zaxxon_rom2d.u28 zaxxon_rom1d.u29` (program),
-  `zaxxon_rom14.u68 zaxxon_rom15.u69` (chars),
-  `zaxxon_rom6.u113 zaxxon_rom5.u112 zaxxon_rom4.u111` (bg tiles),
-  `zaxxon_rom11.u77 zaxxon_rom12.u78 zaxxon_rom13.u79` (sprites),
-  `zaxxon_rom7.u90 zaxxon_rom8.u91 zaxxon_rom9.u92 zaxxon_rom10.u93` (bg map),
-  `mro16.u76 zaxxon.u72` (colour PROMs).
-  The names must match exactly.  The tool checks every size.
-* MAME sample set `samples/zaxxon.zip`, 12 files:
-  `00 01 02 03 04 05 08 10 11 20 21 23 .wav`.  Any rate, mono or stereo,
-  8- or 16-bit PCM.
+## Expected files in `roms/`
+
+All 29 files are required.  The names must match exactly, lower case.
+
+### ROMs: MAME set `zaxxon` ("set 1, rev D"), 17 files
+
+`tools/make_rom_header.py` checks every size and stops if a file is missing or
+the wrong size.
+
+| file | size (bytes) | contents |
+|---|---|---|
+| `zaxxon_rom3d.u27` | 8192 | Z80 program |
+| `zaxxon_rom2d.u28` | 8192 | Z80 program |
+| `zaxxon_rom1d.u29` | 4096 | Z80 program |
+| `zaxxon_rom14.u68` | 2048 | characters (text layer) |
+| `zaxxon_rom15.u69` | 2048 | characters (text layer) |
+| `zaxxon_rom6.u113` | 8192 | background tiles |
+| `zaxxon_rom5.u112` | 8192 | background tiles |
+| `zaxxon_rom4.u111` | 8192 | background tiles |
+| `zaxxon_rom11.u77` | 8192 | sprites |
+| `zaxxon_rom12.u78` | 8192 | sprites |
+| `zaxxon_rom13.u79` | 8192 | sprites |
+| `zaxxon_rom7.u90` | 8192 | background map |
+| `zaxxon_rom8.u91` | 8192 | background map |
+| `zaxxon_rom9.u92` | 8192 | background map |
+| `zaxxon_rom10.u93` | 8192 | background map |
+| `mro16.u76` | 256 | colour PROM |
+| `zaxxon.u72` | 256 | colour PROM |
+
+### Sound samples: MAME sample set `samples/zaxxon.zip`, 12 files
+
+The WAVs are needed too: the firmware has no build without sound.  Any sample
+rate, mono or stereo, 8- or 16-bit PCM.  `tools/make_sound_header.py` converts
+them to 8-bit 16 kHz mono.
+
+| file | sound |
+|---|---|
+| `00.wav` | battleship |
+| `01.wav` | laser / force field |
+| `02.wav` | base missile |
+| `03.wav` | homing missile |
+| `04.wav` | ship D (asteroid) |
+| `05.wav` | ship C (background) |
+| `08.wav` | cannon |
+| `10.wav` | M-explosion |
+| `11.wav` | S-explosion |
+| `20.wav` | alarm 3 |
+| `21.wav` | alarm 2 |
+| `23.wav` | shot |
 
 ## Build and flash
 
