@@ -1,0 +1,14 @@
+# PlatformIO build output
+.pio/
+# Generated ROM / sample data (copyrighted, never commit)
+src/zaxxon_roms.c
+src/zaxxon_samples.c
+# ROM dumps and MAME samples (copyrighted, never commit)
+roms/*
+!roms/README.md
+# PC harness output
+port/pc_sim
+port/pc_sim_cov
+port/shots/
+__pycache__/
+*.pyc

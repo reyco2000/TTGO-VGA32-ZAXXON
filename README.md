@@ -1,0 +1,158 @@
+# Zaxxon on the LilyGO / TTGO VGA32
+
+Firmware that runs the original Zaxxon (Sega, 1982) ROMs on a LilyGO / TTGO
+VGA32 board (ESP32): VGA output, PS/2 keyboard, sound, ROMs compiled into
+flash.  60 fps, no tearing.
+
+Tested on a v1.4 board (ESP32-PICO-D4 rev 1.1).  PSRAM is **not** used: the
+program ROM, the bg map and the pre-decoded sprites are read from flash. The
+packed tiles and characters (36 KB) and two frame buffers live in internal RAM.
+Not using PSRAM also avoids the PSRAM cache workaround that early ESP32s need,
+which made the renderer about 25% slower.
+
+This project was split out of the Zaxxon disassembly / port kit repository
+(`~/proyectos/zaxxon_disassemble`), where the disassembly, graphics tools,
+the CoCo 3 port and an NTSC composite ESP32 build stay.
+
+## Layout
+
+| path | contents |
+|---|---|
+| `platformio.ini` | the PlatformIO project (env `ttgo-vga32`, FabGL) |
+| `src/main.cpp` | the firmware: VGA, PS/2 keyboard, sound mixer, the two-core frame loop |
+| `src/port_*.c` | build `port/*.c` with the hot functions in IRAM (`ZX_HOT`) |
+| `src/zaxxon_roms.h`, `src/zaxxon_samples.h` | declarations of the ROM and sample arrays |
+| `src/zaxxon_roms.c`, `src/zaxxon_samples.c` | **generated** from `roms/` by `tools/`, not committed |
+| `port/` | the portable C99 port kit: Z80 core, board model, scanline renderer, plus the `pc_sim` PC harness |
+| `tools/make_rom_header.py` | ROM dumps → `src/zaxxon_roms.c` (also pre-decodes the sprites) |
+| `tools/make_sound_header.py` | MAME sample WAVs → `src/zaxxon_samples.c` (8-bit, 16 kHz) |
+| `roms/` | your ROM dumps and sample WAVs, not committed |
+| `docs/` | hardware, program and porting notes copied from the disassembly repo |
+
+## Requirements
+
+* PlatformIO (it fetches `espressif32@6.4.0` and FabGL itself)
+* Python 3 (standard library only)
+* a C99 compiler and `make` for the PC harness (optional)
+* a TTGO VGA32 v1.4, a VGA monitor, a PS/2 keyboard, and speakers on the audio jack
+
+### ROMs and samples
+
+The ROMs and sound samples are © Sega and are **not** distributed.  Put them
+in `roms/`:
+
+* MAME set `zaxxon` ("set 1, rev D"), 17 files:
+  `zaxxon_rom3d.u27 zaxxon_rom2d.u28 zaxxon_rom1d.u29` (program),
+  `zaxxon_rom14.u68 zaxxon_rom15.u69` (chars),
+  `zaxxon_rom6.u113 zaxxon_rom5.u112 zaxxon_rom4.u111` (bg tiles),
+  `zaxxon_rom11.u77 zaxxon_rom12.u78 zaxxon_rom13.u79` (sprites),
+  `zaxxon_rom7.u90 zaxxon_rom8.u91 zaxxon_rom9.u92 zaxxon_rom10.u93` (bg map),
+  `mro16.u76 zaxxon.u72` (colour PROMs).
+  The names must match exactly.  The tool checks every size.
+* MAME sample set `samples/zaxxon.zip`, 12 files:
+  `00 01 02 03 04 05 08 10 11 20 21 23 .wav`.  Any rate, mono or stereo,
+  8- or 16-bit PCM.
+
+## Build and flash
+
+### 1. Install PlatformIO
+
+Install the PlatformIO Core CLI (`pip install platformio`, or the VS Code
+extension, which installs it too).  If `pio` is not on your `PATH`, use the
+copy in PlatformIO's own environment: `~/.platformio/penv/bin/pio`.  The first
+build downloads the `espressif32@6.4.0` toolchain and FabGL, which takes a few
+minutes.
+
+### 2. Generate the ROM and sample sources
+
+Put the ROMs and WAVs in `roms/` (see above), then:
+
+```bash
+python3 tools/make_rom_header.py     # roms/ -> src/zaxxon_roms.c
+python3 tools/make_sound_header.py   # roms/*.wav -> src/zaxxon_samples.c
+```
+
+You only have to do this once, and again if the files in `roms/` change.  Both
+tools take `[indir] [out.c]` arguments if your files are elsewhere.  The build
+fails if either generated file is missing.
+
+### 3. Build
+
+```bash
+pio run                              # compile only (env ttgo-vga32)
+```
+
+The firmware ends up in `.pio/build/ttgo-vga32/firmware.bin` (about 680 KB,
+using the `huge_app.csv` partition table).
+
+### 4. Flash and watch the serial log
+
+Connect the board over USB, then:
+
+```bash
+pio run -t upload                    # builds if needed, then flashes
+pio device monitor                   # 115200 baud: free memory and fps every 5 s
+```
+
+PlatformIO finds the serial port by itself.  If you have more than one, name it
+with `--upload-port /dev/ttyACM0` (or `/dev/ttyUSB0`, `COM3`, ...).  On Linux
+your user needs to be in the `dialout` group (or `uucp` on Arch) to open the
+port.  `pio run -t clean` removes the build output.
+
+## Keys (PS/2 keyboard on the board's keyboard socket)
+
+| key | action |
+|---|---|
+| arrows | move the ship (as the arcade stick: **down = climb**, up = dive) |
+| SPACE | fire |
+| 5 or C | insert coin |
+| 1 / 2 | 1 / 2 player start |
+| F2 | service switch (test mode) |
+| F3 | reset |
+
+Add `-DZX_INVERT_Y=1` to `build_flags` to make "up" climb.
+
+## How it works
+
+* VGA 400×300 @ 60.3 Hz (800×600 timing, every line sent twice), 64 colours (the
+  board's RGB222 DAC).  The game picture is rotated like the cabinet monitor and
+  shown 1:1 (224×256) in the middle.  Zaxxon's palette has 42 distinct colours,
+  and about 33 of them stay distinct in RGB222.
+* FabGL's `VGADirectController`: there is no VGA framebuffer.  An interrupt
+  fills each pair of scanlines from one of two 224×256 frame buffers just
+  before it is sent.  The buffers are swapped at vsync, so a half drawn frame
+  is never shown.
+* Every vsync, core 1 hands the frame it finished to the renderer and runs the
+  next one (`zaxxon_run_frame`, ~7-9 ms).  Core 0 draws it with
+  `zaxxon_render_line` (~6-15 ms) for the next vsync.  If drawing ever takes
+  longer, a frame is skipped on screen but the game keeps full speed.
+* Hot functions of the port kit go into IRAM through the `ZX_HOT` macro
+  (`src/port_*.c`).
+* Sound: the real board has analog sound circuits switched by the 8255.  The
+  firmware replays MAME's Zaxxon sample set (12 WAVs, converted to 8-bit 16 kHz,
+  176 KB of flash) with the same start/stop rules as MAME's `zaxxon_a.cpp`,
+  mixed into the DAC on GPIO 25 (the board's audio jack).  The attract demo is
+  silent, as on the arcade.  Sound starts with the coin click.
+
+## Testing on a PC
+
+`port/pc_sim` runs the same board model headless, which is the quickest way to
+check a change to `port/` before flashing:
+
+```bash
+cd port
+make
+./pc_sim ../roms 1800 150 /tmp/zx      # 30 s of attract, a PPM screenshot every 150 frames
+./pc_sim ../roms 2400 200 /tmp/zx "100:coin,160:start1,200:release,400:fire,402:release"
+```
+
+See `port/README.md` for the script and RAM-watch options.
+
+## Troubleshooting
+
+* The serial monitor prints the game and screen frame rates and the time per
+  frame every 5 s.  Both should be about 60.
+* "no internal RAM for ...": something else took internal RAM.  The message is
+  followed by a map of the free memory.
+* Picture cut off: the monitor doesn't like the mode.  `VGA_400x300_60Hz` is the
+  standard 800×600 timing.  Other FabGL modes are listed in `fabglconf.h`.
