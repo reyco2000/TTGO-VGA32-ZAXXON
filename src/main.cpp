@@ -17,6 +17,9 @@
  */
 #include <Arduino.h>
 #include "fabgl.h"
+#if ZX_SDBOOT
+#include "esp_partition.h"
+#endif
 #include "zaxxon_roms.h"
 #include "zaxxon_samples.h"
 extern "C" {
@@ -296,6 +299,14 @@ static void *alloc_internal(size_t size, const char *what)
 
 void setup()
 {
+#if ZX_SDBOOT
+    /* Loaded by ESP-WORKS/ESP32_Bootloader into ota_0: erase otadata so the
+     * next power-up starts the bootloader (factory) again, not this app. */
+    const esp_partition_t *otadata = esp_partition_find_first(
+        ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_OTA, NULL);
+    if (otadata)
+        esp_partition_erase_range(otadata, 0, otadata->size);
+#endif
     Serial.begin(115200);
     Serial.println("\nZaxxon for TTGO VGA32");
 

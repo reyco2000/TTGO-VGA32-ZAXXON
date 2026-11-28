@@ -22,6 +22,9 @@ which made the renderer about 25% slower.
 | `port/` | the portable C99 port kit: Z80 core, board model, scanline renderer, plus the `pc_sim` PC harness |
 | `tools/make_rom_header.py` | ROM dumps → `src/zaxxon_roms.c` (also pre-decodes the sprites) |
 | `tools/make_sound_header.py` | MAME sample WAVs → `src/zaxxon_samples.c` (8-bit, 16 kHz) |
+| `tools/pio_dist.py` | post-build step: packages the firmware into `dist/` |
+| `partitions_sdboot.csv` | ESP32_Bootloader's partition layout, for env `ttgo-vga32-sdboot` |
+| `dist/` | **generated** firmware packages (ROMs inside), not committed |
 | `roms/` | your ROM dumps and sample WAVs, not committed |
 | `docs/` | hardware, program and porting notes copied from the disassembly repo |
 
@@ -112,12 +115,21 @@ fails if either generated file is missing.
 
 ### 3. Build
 
+Pick the build for how the board boots (details in
+[Firmware options](#firmware-options) below):
+
 ```bash
-pio run                              # compile only (env ttgo-vga32)
+pio run                              # standalone (env ttgo-vga32, the default)
+pio run -e ttgo-vga32-sdboot         # app for ESP32_Bootloader (SD card)
 ```
 
-The firmware ends up in `.pio/build/ttgo-vga32/firmware.bin` (about 680 KB,
-using the `huge_app.csv` partition table).
+| build | result |
+|---|---|
+| standalone | `dist/standalone/zaxxon-ttgo-vga32.bin`: one image, flash it at 0x0 |
+| ESP32_Bootloader | `dist/sdcard/ZAXXON/` (`firmware.bin` + `version.txt`): copy the folder to the SD card root |
+
+The raw app binary of each env is in `.pio/build/<env>/firmware.bin` (about
+680 KB).
 
 ### 4. Flash and watch the serial log
 
@@ -132,6 +144,50 @@ PlatformIO finds the serial port by itself.  If you have more than one, name it
 with `--upload-port /dev/ttyACM0` (or `/dev/ttyUSB0`, `COM3`, ...).  On Linux
 your user needs to be in the `dialout` group (or `uucp` on Arch) to open the
 port.  `pio run -t clean` removes the build output.
+
+### Firmware options
+
+There are two PlatformIO envs.  Each build also writes a ready-to-use package
+to `dist/`.  `dist/` has the ROMs compiled in (© Sega): it is in `.gitignore`,
+don't commit or publish it.
+
+| env | for | output |
+|---|---|---|
+| `ttgo-vga32` (default) | standalone: Zaxxon is the only firmware on the board | `dist/standalone/zaxxon-ttgo-vga32.bin` |
+| `ttgo-vga32-sdboot` | an app loaded from the SD card by [ESP32_Bootloader](https://github.com/ESP-WORKS/ESP32_Bootloader) | `dist/sdcard/ZAXXON/firmware.bin` + `version.txt` |
+
+**Standalone.**  `pio run -t upload` flashes it over USB as in step 4.  The
+`dist/` image is one merged file (bootloader, partition table, app) for
+flashing at offset **0x0** with any other tool, without PlatformIO:
+
+```bash
+esptool.py --chip esp32 --port /dev/ttyACM0 write_flash 0x0 dist/standalone/zaxxon-ttgo-vga32.bin
+```
+
+or with a browser flasher such as the ESP Web Flasher (address 0x0).  This
+replaces anything on the board, ESP32_Bootloader included.
+
+**ESP32_Bootloader.**  Install the bootloader on the board first (see its
+README).  Then:
+
+```bash
+pio run -e ttgo-vga32-sdboot
+```
+
+and copy the `dist/sdcard/ZAXXON` folder to the root of the SD card.  `ZAXXON`
+is the name the bootloader shows in its menu, so you can rename it.  For a
+card with only Zaxxon on it, copy the two files to the card root instead: the
+bootloader then skips its menu.  This env:
+
+* uses the bootloader's partition layout (`partitions_sdboot.csv`).  The
+  bootloader copies the app into its 2816 KB `ota_0` partition.
+* builds with `-DZX_SDBOOT=1`, which erases `otadata` at the start of
+  `setup()`, so the next power-up starts the bootloader again.  Without it the
+  board would stay in Zaxxon.
+* writes `version.txt` as `Zaxxon_<git commit>`.  The bootloader reflashes
+  the app only when this changes.  A build with uncommitted changes gets a
+  timestamp added, so it is always reflashed.
+* refuses `-t upload`: flashing it over USB would overwrite the bootloader.
 
 ## Keys (PS/2 keyboard on the board's keyboard socket)
 

@@ -12,3 +12,5 @@ port/pc_sim_cov
 port/shots/
 __pycache__/
 *.pyc
+# Firmware packages made by tools/pio_dist.py (contain Sega ROM data, never commit)
+dist/
