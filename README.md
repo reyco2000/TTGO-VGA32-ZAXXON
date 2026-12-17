@@ -1,8 +1,22 @@
-# Zaxxon on the LilyGO / TTGO VGA32
+# Port of ZAXXON for the TTGO-VGA32 board
 
 Firmware that runs the original Zaxxon (Sega, 1982) ROMs on a LilyGO / TTGO
 VGA32 board (ESP32): VGA output, PS/2 keyboard, sound, ROMs compiled into
-flash.  60 fps, no tearing.
+flash.  60 fps, no tearing.  It runs standalone, or as an app loaded from an
+SD card by [ESP32_Bootloader](https://github.com/ESP-WORKS/ESP32_Bootloader).
+
+## Screenshots
+
+Frames from the port's own board model and renderer (`port/pc_sim`), the same
+code the firmware runs.  Zaxxon is rotated like the cabinet monitor and shown
+1:1 (224×256) in the middle of the 400×300 VGA picture.
+
+| | | |
+|:-:|:-:|:-:|
+| ![Attract screen](docs/images/screen1.png) | ![Fortress, first stage](docs/images/screen2.png) | ![Gun turrets and fuel](docs/images/screen3.png) |
+| Attract: insert coin, high scores | Fortress wall, altitude gauge | Gun turret and missile |
+| ![Explosion](docs/images/screen4.png) | ![Fortress floor](docs/images/screen5.png) | ![Space stage](docs/images/screen6.png) |
+| Explosion | Fortress floor: fuel tanks, turrets | Enemy planes bursting |
 
 Tested on a v1.4 board (ESP32-PICO-D4 rev 1.1).  PSRAM is **not** used: the
 program ROM, the bg map and the pre-decoded sprites are read from flash. The
